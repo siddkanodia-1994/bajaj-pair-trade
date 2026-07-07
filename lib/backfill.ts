@@ -56,9 +56,9 @@ export interface BackfillResult {
 export async function runBackfill(fromDate: string, toDate: string): Promise<BackfillResult> {
   const db = createServerClient()
 
-  const { data: tokenRow } = await db.from('dhan_tokens').select('access_token').eq('id', 1).single()
+  const { data: tokenRow } = await db.from('dhan_tokens').select('access_token, client_id').eq('id', 1).single()
   const accessToken = (tokenRow?.access_token as string | undefined) ?? process.env.DHAN_ACCESS_TOKEN ?? ''
-  const clientId = process.env.DHAN_CLIENT_ID ?? ''
+  const clientId = (tokenRow?.client_id as string | undefined) ?? process.env.DHAN_CLIENT_ID ?? ''
 
   if (!accessToken || !clientId) {
     return { inserted: 0, dates: [], error: 'Dhan credentials not configured' }

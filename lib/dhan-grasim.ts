@@ -57,7 +57,7 @@ export async function getDhanGrasimPrices(): Promise<GrasimDhanPrices> {
   // --- Layer 2: Supabase global cache (shared across instances) ---
   const { data: cached } = await supabase
     .from('dhan_tokens')
-    .select('access_token, grasim_prices, grasim_prices_fetched_at')
+    .select('access_token, client_id, grasim_prices, grasim_prices_fetched_at')
     .eq('id', 1)
     .single()
 
@@ -73,7 +73,7 @@ export async function getDhanGrasimPrices(): Promise<GrasimDhanPrices> {
 
   // --- Layer 3: live Dhan API call ---
   const token    = cached?.access_token ?? process.env.DHAN_ACCESS_TOKEN ?? null
-  const clientId = process.env.DHAN_CLIENT_ID
+  const clientId = (cached?.client_id as string | undefined) ?? process.env.DHAN_CLIENT_ID
   if (!token || !clientId) return { ...ZERO_PRICES }
 
   try {

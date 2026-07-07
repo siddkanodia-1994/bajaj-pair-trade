@@ -4,8 +4,13 @@ import { runBackfill } from '@/lib/backfill'
 
 export const dynamic = 'force-dynamic'
 
+function extractClientId(jwt: string): string | null {
+  try { return (JSON.parse(Buffer.from(jwt.split('.')[1], 'base64').toString()) as Record<string, unknown>)?.dhanClientId as string ?? null }
+  catch { return null }
+}
+
 export async function PATCH(req: NextRequest) {
-  let body: { access_token?: string }
+  let body: { access_token?: string; client_id?: string }
   try {
     body = await req.json()
   } catch {
@@ -17,10 +22,13 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid token — must be a JWT starting with eyJ' }, { status: 400 })
   }
 
+  const clientId = body.client_id?.trim() || extractClientId(token) || null
+
   const renewedAt = new Date().toISOString()
   const { error } = await supabase.from('dhan_tokens').upsert({
     id: 1,
     access_token: token,
+    ...(clientId ? { client_id: clientId } : {}),
     renewed_at: renewedAt,
   })
 

@@ -2,6 +2,11 @@
 
 import { useState, useEffect } from 'react'
 
+function extractClientId(jwt: string): string | null {
+  try { return (JSON.parse(atob(jwt.split('.')[1])) as Record<string, unknown>)?.dhanClientId as string ?? null }
+  catch { return null }
+}
+
 interface Props {
   renewedAt: string | null
 }
@@ -66,10 +71,11 @@ export default function DhanTokenWidget({ renewedAt: initialRenewedAt }: Props) 
 
     setSaving(true)
     try {
+      const clientId = extractClientId(t)
       const res = await fetch('/api/dhan/token', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ access_token: t }),
+        body: JSON.stringify({ access_token: t, ...(clientId ? { client_id: clientId } : {}) }),
       })
       const data = await res.json()
       if (!res.ok) { setError(data.error ?? 'Save failed'); return }
@@ -106,24 +112,31 @@ export default function DhanTokenWidget({ renewedAt: initialRenewedAt }: Props) 
       </button>
 
       {open && (
-        <div className="flex items-center gap-2">
-          <input
-            type="password"
-            value={token}
-            onChange={(e) => { setToken(e.target.value); setError(null) }}
-            onKeyDown={(e) => { if (e.key === 'Enter') handleSave() }}
-            placeholder="Paste new Dhan token…"
-            autoFocus
-            className="text-xs font-mono bg-slate-800 border border-slate-600 text-white rounded px-2 py-1 w-48 focus:outline-none focus:border-blue-500 placeholder-slate-600"
-          />
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="text-xs px-3 py-1 rounded border border-blue-600 bg-blue-600/10 text-blue-400 hover:bg-blue-600/20 transition-colors disabled:opacity-50"
-          >
-            {saving ? 'Checking…' : 'Save'}
-          </button>
-          {error && <span className="text-xs text-red-400">{error}</span>}
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex items-center gap-2">
+            <input
+              type="password"
+              value={token}
+              onChange={(e) => { setToken(e.target.value); setError(null) }}
+              onKeyDown={(e) => { if (e.key === 'Enter') handleSave() }}
+              placeholder="Paste new Dhan token…"
+              autoFocus
+              className="text-xs font-mono bg-slate-800 border border-slate-600 text-white rounded px-2 py-1 w-48 focus:outline-none focus:border-blue-500 placeholder-slate-600"
+            />
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="text-xs px-3 py-1 rounded border border-blue-600 bg-blue-600/10 text-blue-400 hover:bg-blue-600/20 transition-colors disabled:opacity-50"
+            >
+              {saving ? 'Checking…' : 'Save'}
+            </button>
+            {error && <span className="text-xs text-red-400">{error}</span>}
+          </div>
+          {extractClientId(token.trim()) && (
+            <span className="text-xs text-slate-500 font-mono">
+              Client ID: {extractClientId(token.trim())}
+            </span>
+          )}
         </div>
       )}
       {savedMsg && (
