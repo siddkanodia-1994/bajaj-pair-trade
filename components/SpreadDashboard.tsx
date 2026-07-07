@@ -28,9 +28,10 @@ interface Props {
   rules: TradingRules
   shareHistory: ShareHistoryRow[]
   renewedAt?: string | null
+  clientId?: string | null
 }
 
-export default function SpreadDashboard({ spreadSeries, stakes, initialLiveData, rules: initialRules, shareHistory, renewedAt = null }: Props) {
+export default function SpreadDashboard({ spreadSeries, stakes, initialLiveData, rules: initialRules, shareHistory, renewedAt = null, clientId = null }: Props) {
   const [selectedWindow, setSelectedWindow] = useState<WindowKey>('2Y')
   const [liveData, setLiveData] = useState<LiveSpreadData | null>(initialLiveData)
   const [activeTab, setActiveTab] = useState<Tab>('dashboard')
@@ -186,7 +187,7 @@ export default function SpreadDashboard({ spreadSeries, stakes, initialLiveData,
                 Reset Rules
               </button>
             )}
-            <DhanTokenWidget renewedAt={renewedAt} />
+            <DhanTokenWidget renewedAt={renewedAt} clientId={clientId} />
             <AlertButton lightMode={lightMode} />
             <PairSwitcher currentPair="bajaj" />
             <button

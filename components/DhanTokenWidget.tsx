@@ -9,6 +9,7 @@ function extractClientId(jwt: string): string | null {
 
 interface Props {
   renewedAt: string | null
+  clientId?: string | null
 }
 
 function getStatus(renewedAt: string | null): 'ok' | 'warning' | 'expired' {
@@ -29,7 +30,7 @@ function ageLabel(renewedAt: string | null): string {
   return `${hours}h ${mins}m ago`
 }
 
-export default function DhanTokenWidget({ renewedAt: initialRenewedAt }: Props) {
+export default function DhanTokenWidget({ renewedAt: initialRenewedAt, clientId = null }: Props) {
   const [renewedAt, setRenewedAt] = useState(initialRenewedAt)
   const [open, setOpen]           = useState(false)
   const [token, setToken]         = useState('')
@@ -132,11 +133,18 @@ export default function DhanTokenWidget({ renewedAt: initialRenewedAt }: Props) 
             </button>
             {error && <span className="text-xs text-red-400">{error}</span>}
           </div>
-          {extractClientId(token.trim()) && (
-            <span className="text-xs text-slate-500 font-mono">
-              Client ID: {extractClientId(token.trim())}
-            </span>
-          )}
+          {token.trim()
+            ? extractClientId(token.trim()) && (
+                <span className="text-xs text-slate-500 font-mono">
+                  Client ID: {extractClientId(token.trim())}
+                </span>
+              )
+            : clientId && (
+                <span className="text-xs text-slate-600 font-mono">
+                  Active: {clientId}
+                </span>
+              )
+          }
         </div>
       )}
       {savedMsg && (

@@ -28,7 +28,7 @@ export default async function Page() {
     getDhanLivePrices(),
     fetchRules(),
     fetchShareHistory(),
-    supabase.from('dhan_tokens').select('renewed_at').eq('id', 1).single(),
+    supabase.from('dhan_tokens').select('renewed_at, client_id').eq('id', 1).single(),
   ])
 
   const spreadSeries = computeSpreadSeries(prices, stakes ?? [], shareHistory)
@@ -74,6 +74,7 @@ export default async function Page() {
         rules={rules}
         shareHistory={shareHistory}
         renewedAt={dhanMeta?.renewed_at ?? null}
+        clientId={(dhanMeta as { client_id?: string | null } | null)?.client_id ?? null}
       />
   )
 }
