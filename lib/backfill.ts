@@ -44,7 +44,10 @@ async function fetchDhanHistorical(
   return closes.map((close, i) => ({
     date: new Date(timestamps[i] * 1000 + IST_OFFSET_MS).toISOString().slice(0, 10),
     close,
-  }))
+  })).filter(({ date }) => {
+    const dow = new Date(date).getUTCDay()
+    return dow !== 0 && dow !== 6  // skip phantom weekend dates from IST boundary shift
+  })
 }
 
 export interface BackfillResult {
