@@ -1,9 +1,11 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { useHydrated } from '@/lib/use-hydrated'
 import type { SpreadPoint, StakeHistoryRow, ShareHistoryRow, WindowKey, LiveSpreadData, TradingRules } from '@/types'
 import { recomputeSpreadSeries } from '@/lib/spread-calculator'
 import { getLocalRuleOverrides, clearLocalRuleOverrides, hasLocalOverrides } from '@/lib/local-rules'
+import { useSmartPolling } from '@/lib/use-smart-polling'
 import LiveSpreadBanner from './LiveSpreadBanner'
 import SpreadChart from './SpreadChart'
 import StatisticsPanel from './StatisticsPanel'
@@ -41,6 +43,7 @@ export default function SpreadDashboard({ spreadSeries, stakes, initialLiveData,
   const [activeRules, setActiveRules] = useState<TradingRules>(initialRules)
   const [hasOverrides, setHasOverrides] = useState(false)
   const [isOwner, setIsOwner] = useState(false)
+  const hydrated = useHydrated()
   const [obsFilterYear, setObsFilterYear] = useState<number | null>(2022)
   const [obsFilterMonth, setObsFilterMonth] = useState<number>(0) // Jan
   const [zOverride, setZOverride] = useState<number | null>(initialRules.z_override ?? null)
@@ -53,9 +56,11 @@ export default function SpreadDashboard({ spreadSeries, stakes, initialLiveData,
     ? `${obsFilterYear}-${String(obsFilterMonth + 1).padStart(2, '0')}-01`
     : null
 
+  // The server already computed the series for the stored stakes; only re-derive it
+  // after the owner edits stakes in this session.
   const activeSpreadSeries = useMemo(
-    () => recomputeSpreadSeries(spreadSeries, currentStakes),
-    [spreadSeries, currentStakes]
+    () => (currentStakes === stakes ? spreadSeries : recomputeSpreadSeries(spreadSeries, currentStakes)),
+    [spreadSeries, stakes, currentStakes]
   )
 
   useEffect(() => {
@@ -65,22 +70,11 @@ export default function SpreadDashboard({ spreadSeries, stakes, initialLiveData,
     if (isLight) document.documentElement.classList.add('light')
     else document.documentElement.classList.remove('light')
 
-    // Detect owner cookie via a lightweight fetch (cookie is HttpOnly, can't read from JS)
-    fetch('/api/auth/verify-owner', { method: 'HEAD' }).catch(() => {})
-    // Instead, detect by trying to write a rule and checking if the response is 403
-    // We use a separate flag endpoint instead — detect from the cookie header presence via document.cookie
-    // bajaj_owner is HttpOnly so we can't read it directly. We use a test fetch on mount.
-    fetch('/api/rules', { method: 'GET' }).then(async (r) => {
-      if (r.ok) {
-        // Try a no-op PATCH with empty array — 403 = visitor, 200 = owner
-        const probe = await fetch('/api/rules', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify([]),
-        })
-        setIsOwner(probe.ok)
-      }
-    }).catch(() => {})
+    // Detect the HttpOnly owner cookie
+    fetch('/api/auth/verify-owner')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setIsOwner(d?.owner === true))
+      .catch(() => {})
 
     // Merge DB rules + localStorage overrides
     const overrides = getLocalRuleOverrides()
@@ -89,23 +83,23 @@ export default function SpreadDashboard({ spreadSeries, stakes, initialLiveData,
       setHasOverrides(true)
     }
 
-    // Poll rules every 60s so visitors pick up owner's z_override changes
-    const rulesInterval = setInterval(async () => {
-      try {
-        const r = await fetch('/api/rules')
-        if (!r.ok) return
-        const updated: TradingRules = await r.json()
-        setActiveRules(prev => {
-          // Preserve visitor's local overrides on top of fresh DB rules
-          const localOverrides = getLocalRuleOverrides()
-          return { ...updated, ...localOverrides }
-        })
-        // Do NOT reset zOverride here — user may have typed a local override that we must not clobber
-      } catch { /* ignore */ }
-    }, 60_000)
-
-    return () => clearInterval(rulesInterval)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Refresh DB rules on open and whenever the tab is shown again, so visitors pick up
+  // the owner's z_override changes (no fixed timer — see lib/use-smart-polling.ts)
+  useSmartPolling(async () => {
+    try {
+      const r = await fetch('/api/rules')
+      if (!r.ok) return
+      const updated: TradingRules = await r.json()
+      setActiveRules(() => {
+        // Preserve visitor's local overrides on top of fresh DB rules
+        const localOverrides = getLocalRuleOverrides()
+        return { ...updated, ...localOverrides }
+      })
+      // Do NOT reset zOverride here — user may have typed a local override that we must not clobber
+    } catch { /* ignore */ }
+  }, { intervalMs: 0, marketHoursOnly: false })
 
   function handleResetRules() {
     clearLocalRuleOverrides()
@@ -208,7 +202,7 @@ export default function SpreadDashboard({ spreadSeries, stakes, initialLiveData,
               {lightMode ? '🌙 Dark' : '☀️ Light'}
             </button>
             <div className="text-xs text-slate-600">
-              {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+              {hydrated && new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
             </div>
           </div>
         </div>

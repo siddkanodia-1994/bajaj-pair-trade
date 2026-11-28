@@ -1,11 +1,13 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
+import { useHydrated } from '@/lib/use-hydrated'
 import type { LiveSpreadData, TradingRules } from '@/types'
 import { WINDOW_MONTHS, DEFAULT_RULES } from '@/types'
 import { generateSignal } from '@/lib/signal-generator'
 import type { SpreadPoint, WindowKey } from '@/types'
 import { computeForwardReturns, subtractMonths, computeFixedWindowStats } from '@/lib/spread-calculator'
+import { useSmartPolling } from '@/lib/use-smart-polling'
 
 interface Props {
   rollingMode: boolean
@@ -28,6 +30,7 @@ function fmtCrore(n: number) {
 export default function LiveSpreadBanner({ initialData, spreadSeries, selectedWindow, rollingMode, onDataLoaded, rules = DEFAULT_RULES }: Props) {
   const [data, setData] = useState<LiveSpreadData | null>(initialData)
   const [loading, setLoading] = useState(false)
+  const hydrated = useHydrated()
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date())
 
   // Sync display when parent pushes new liveData
@@ -53,11 +56,9 @@ export default function LiveSpreadBanner({ initialData, spreadSeries, selectedWi
     }
   }, [onDataLoaded])
 
-  // Auto-refresh every 60s
-  useEffect(() => {
-    const id = setInterval(refresh, 60_000)
-    return () => clearInterval(id)
-  }, [refresh])
+  // Live prices: once on open (the cached page only carries the last EOD close), then
+  // every 60s while the tab is visible, the market is open and someone is active
+  const { idlePaused, resume } = useSmartPolling(refresh)
 
   if (!data) {
     return (
@@ -176,9 +177,14 @@ export default function LiveSpreadBanner({ initialData, spreadSeries, selectedWi
           <span className="text-white font-medium">{fmtCrore(data.residual_value)}</span>
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {idlePaused && (
+            <button onClick={resume} className="text-xs text-amber-400 hover:text-amber-300">
+              Live updates paused — click to resume
+            </button>
+          )}
           {loading && <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />}
           <span className="text-slate-600 text-xs">
-            {lastRefresh.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+            {hydrated && lastRefresh.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
           </span>
           <button
             onClick={refresh}

@@ -1,0 +1,4 @@
+# Private dashboard: every page render reads and analyses the full price history,
+# so keep all crawlers out.
+User-Agent: *
+Disallow: /

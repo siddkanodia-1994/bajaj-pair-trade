@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { revalidateAllPages } from '@/lib/revalidate-pages'
 import { supabase } from '@/lib/supabase'
 
 export const dynamic = 'force-dynamic'
@@ -84,5 +85,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Failed to persist new token', detail: upsertError.message }, { status: 500 })
   }
 
+  revalidateAllPages()
   return NextResponse.json({ success: true, renewed_at: renewedAt })
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { revalidateGrasimPage } from '@/lib/revalidate-pages'
 import { createServerClient } from '@/lib/supabase'
 import { supabase } from '@/lib/supabase'
 
@@ -43,6 +44,7 @@ export async function POST(req: NextRequest) {
       .single()
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    revalidateGrasimPage()
     return NextResponse.json(data)
   } catch (err) {
     return NextResponse.json({ error: String(err) }, { status: 500 })
@@ -58,6 +60,7 @@ export async function DELETE(req: NextRequest) {
     const { error } = await db.from('grasim_share_history').delete().eq('company', company).eq('effective_date', effective_date)
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    revalidateGrasimPage()
     return NextResponse.json({ success: true })
   } catch (err) {
     return NextResponse.json({ error: String(err) }, { status: 500 })

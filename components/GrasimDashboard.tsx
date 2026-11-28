@@ -7,6 +7,7 @@ import type { GrasimRawPoint, GrasimStakeRow, GrasimSubsidiary, GrasimLiveData }
 import { GRASIM_DEFAULT_SELECTION } from '@/types/grasim'
 import { recomputeGrasimSpread } from '@/lib/grasim-spread-calculator'
 import { getLocalRuleOverrides, hasLocalOverrides } from '@/lib/local-rules'
+import { useSmartPolling } from '@/lib/use-smart-polling'
 import { subtractMonths, computeFixedWindowStats } from '@/lib/spread-calculator'
 import GrasimLiveBanner from './GrasimLiveBanner'
 import SubsidiarySelector from './SubsidiarySelector'
@@ -29,7 +30,6 @@ type Tab = 'dashboard' | 'daily-spread' | 'rules' | 'active-trade' | 'trade-setu
 interface Props {
   rawPoints: GrasimRawPoint[]
   stakes: GrasimStakeRow[]
-  spreadSeries: SpreadPoint[]          // precomputed for GRASIM_DEFAULT_SELECTION
   initialLiveData: GrasimLiveData | null
   rules: TradingRules
   renewedAt?: string | null
@@ -38,7 +38,6 @@ interface Props {
 export default function GrasimDashboard({
   rawPoints,
   stakes,
-  spreadSeries: initialSpreadSeries,
   initialLiveData,
   rules: initialRules,
   renewedAt = null,
@@ -81,12 +80,11 @@ export default function GrasimDashboard({
     if (isLight) document.documentElement.classList.add('light')
     else document.documentElement.classList.remove('light')
 
-    // Detect owner via probe PATCH (empty array → 200 if owner, 403 if visitor)
-    fetch('/api/grasim/rules', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify([]),
-    }).then(r => setIsOwner(r.ok)).catch(() => {})
+    // Detect the HttpOnly owner cookie
+    fetch('/api/auth/verify-owner')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setIsOwner(d?.owner === true))
+      .catch(() => {})
 
     // Merge DB rules + localStorage grasim overrides
     const overrides = getLocalRuleOverrides('grasim_rule_overrides')
@@ -95,23 +93,22 @@ export default function GrasimDashboard({
       setHasOverrides(true)
     }
 
-    // Poll rules every 60s
-    const rulesInterval = setInterval(async () => {
-      try {
-        const r = await fetch('/api/grasim/rules')
-        if (!r.ok) return
-        const updated: TradingRules = await r.json()
-        dbRulesRef.current = updated
-        setActiveRules(() => {
-          const localOverrides = getLocalRuleOverrides('grasim_rule_overrides')
-          return { ...updated, ...localOverrides }
-        })
-        // Do NOT reset zOverride here — user may have typed a local override that we must not clobber
-      } catch { /* ignore */ }
-    }, 60_000)
-
-    return () => clearInterval(rulesInterval)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Refresh DB rules on open and whenever the tab is shown again (no fixed timer)
+  useSmartPolling(async () => {
+    try {
+      const r = await fetch('/api/grasim/rules')
+      if (!r.ok) return
+      const updated: TradingRules = await r.json()
+      dbRulesRef.current = updated
+      setActiveRules(() => {
+        const localOverrides = getLocalRuleOverrides('grasim_rule_overrides')
+        return { ...updated, ...localOverrides }
+      })
+      // Do NOT reset zOverride here — user may have typed a local override that we must not clobber
+    } catch { /* ignore */ }
+  }, { intervalMs: 0, marketHoursOnly: false })
 
   function toggleTheme() {
     const next = !lightMode

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { revalidateBajajPage } from '@/lib/revalidate-pages'
 import { getDhanLivePrices } from '@/lib/dhan'
 import { fetchLatestShares, createServerClient } from '@/lib/supabase'
 
@@ -47,6 +48,7 @@ export async function GET(req: NextRequest) {
       .upsert([row], { onConflict: 'date' })
 
     if (error) throw error
+    revalidateBajajPage()
 
     return NextResponse.json({ success: true, date: istDate, source: 'dhan' })
   } catch (err) {

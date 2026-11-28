@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { revalidateAllPages } from '@/lib/revalidate-pages'
 import { supabase } from '@/lib/supabase'
 import { runBackfill } from '@/lib/backfill'
 
@@ -45,5 +46,6 @@ export async function PATCH(req: NextRequest) {
     error: String(e),
   }))
 
+  revalidateAllPages()
   return NextResponse.json({ success: true, renewed_at: renewedAt, backfill })
 }

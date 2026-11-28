@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { revalidateGrasimPage } from '@/lib/revalidate-pages'
 import { getDhanGrasimPrices } from '@/lib/dhan-grasim'
 import { fetchLatestGrasimShares, createServerClient } from '@/lib/supabase-grasim'
 
@@ -66,6 +67,7 @@ export async function GET(req: NextRequest) {
       .upsert([row], { onConflict: 'date' })
 
     if (error) throw error
+    revalidateGrasimPage()
 
     return NextResponse.json({
       success: true,

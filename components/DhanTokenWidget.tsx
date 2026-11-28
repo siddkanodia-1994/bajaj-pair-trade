@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useHydrated } from '@/lib/use-hydrated'
 
 function extractClientId(jwt: string): string | null {
   try { return (JSON.parse(atob(jwt.split('.')[1])) as Record<string, unknown>)?.dhanClientId as string ?? null }
@@ -38,6 +39,7 @@ export default function DhanTokenWidget({ renewedAt: initialRenewedAt, clientId 
   const [error, setError]         = useState<string | null>(null)
   const [savedMsg, setSavedMsg]   = useState<string | null>(null)
   const [tick, setTick]           = useState(0)
+  const hydrated = useHydrated()
 
   // Re-render age label every minute
   useEffect(() => {
@@ -53,7 +55,8 @@ export default function DhanTokenWidget({ renewedAt: initialRenewedAt, clientId 
 
   void tick // consumed to re-render age label
 
-  const status = getStatus(renewedAt)
+  // Token age depends on the current time — neutral until hydrated (cached page)
+  const status = hydrated ? getStatus(renewedAt) : 'ok'
 
   const pillStyle =
     status === 'expired' ? 'bg-red-500/15 border-red-500/50 text-red-400' :
@@ -105,7 +108,9 @@ export default function DhanTokenWidget({ renewedAt: initialRenewedAt, clientId 
         className={`text-xs transition-colors ${pillBorder}`}
         title="Dhan token status — click to update"
       >
-        {status === 'expired'
+        {!hydrated
+          ? 'Token'
+          : status === 'expired'
           ? 'Token: EXPIRED ⚠'
           : status === 'warning'
             ? `Token: ${ageLabel(renewedAt)} ⚠`

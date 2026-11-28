@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { revalidateBajajPage } from '@/lib/revalidate-pages'
 import { cookies } from 'next/headers'
 import { runBackfill } from '@/lib/backfill'
 
@@ -6,6 +7,7 @@ export const dynamic = 'force-dynamic'
 
 function toResponse(result: Awaited<ReturnType<typeof runBackfill>>) {
   if (result.error) return NextResponse.json({ error: result.error }, { status: 502 })
+  if (result.inserted > 0) revalidateBajajPage()
   return NextResponse.json({ success: true, inserted: result.inserted, dates: result.dates })
 }
 

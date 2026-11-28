@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { revalidateGrasimPage } from '@/lib/revalidate-pages'
 import { supabase, createServerClient } from '@/lib/supabase'
 
 export const dynamic = 'force-dynamic'
@@ -39,6 +40,7 @@ export async function PATCH(req: NextRequest) {
       .select()
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    revalidateGrasimPage()
     return NextResponse.json({ stakes: data })
   } catch (err) {
     return NextResponse.json({ error: String(err) }, { status: 500 })

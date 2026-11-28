@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useHydrated } from '@/lib/use-hydrated'
+import { useSmartPolling } from '@/lib/use-smart-polling'
 import {
   ComposedChart,
   Line,
@@ -121,6 +123,7 @@ export default function IntradaySpreadChart({ pair, lightMode, selectedCompanies
   const [timeframe, setTimeframe] = useState<Timeframe>('1m')
   const [loading, setLoading] = useState(false)
   const [showLines, setShowLines] = useState(true)
+  const hydrated = useHydrated()
 
   const chartColors = lightMode
     ? { grid: '#d1d5db', axisTick: '#374151', axisLine: '#9ca3af', label: '#374151' }
@@ -156,15 +159,9 @@ export default function IntradaySpreadChart({ pair, lightMode, selectedCompanies
     fetchTicks()
   }, [fetchTicks])
 
-  // Auto-refresh every 60s during market hours for today
-  useEffect(() => {
-    if (selectedDate !== todayIST()) return
-    if (!isMarketOpen()) return
-    const id = setInterval(() => {
-      if (isMarketOpen()) fetchTicks()
-    }, 60_000)
-    return () => clearInterval(id)
-  }, [selectedDate, fetchTicks])
+  // Auto-refresh every 60s for today's chart, only while the tab is visible, the market
+  // is open and someone is active (initial load is the effect above)
+  useSmartPolling(fetchTicks, { enabled: selectedDate === todayIST(), runOnMount: false })
 
   // For Grasim: recompute spread per tick when basket differs from default
   const activeTicks = useMemo(() => {
@@ -248,7 +245,7 @@ export default function IntradaySpreadChart({ pair, lightMode, selectedCompanies
           <h2 className={`text-sm font-semibold uppercase tracking-wider ${lightMode ? 'text-slate-700' : 'text-slate-300'}`}>
             Intraday Spread %
           </h2>
-          {isToday && isMarketOpen() && (
+          {hydrated && isToday && isMarketOpen() && (
             <span className="text-xs text-green-400 font-medium">● live</span>
           )}
           {loading && <span className={`text-xs ${lightMode ? 'text-slate-400' : 'text-slate-500'}`}>loading…</span>}

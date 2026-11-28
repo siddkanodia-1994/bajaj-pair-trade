@@ -1,12 +1,14 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
+import { useHydrated } from '@/lib/use-hydrated'
 import type { SpreadPoint, WindowKey, TradingRules } from '@/types'
 import { WINDOW_MONTHS, DEFAULT_RULES } from '@/types'
 import { generateSignal } from '@/lib/signal-generator'
 import { subtractMonths, computeFixedWindowStats } from '@/lib/spread-calculator'
 import type { GrasimLiveData, GrasimSubsidiary } from '@/types/grasim'
 import { GRASIM_SUBSIDIARY_LABELS } from '@/types/grasim'
+import { useSmartPolling } from '@/lib/use-smart-polling'
 
 interface Props {
   selectedCompanies: GrasimSubsidiary[]
@@ -38,6 +40,7 @@ export default function GrasimLiveBanner({
 }: Props) {
   const [data, setData] = useState<GrasimLiveData | null>(initialData)
   const [loading, setLoading] = useState(false)
+  const hydrated = useHydrated()
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date())
 
   useEffect(() => {
@@ -68,11 +71,9 @@ export default function GrasimLiveBanner({
     refresh()
   }, [selectedCompanies.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Auto-refresh every 60s
-  useEffect(() => {
-    const id = setInterval(refresh, 60_000)
-    return () => clearInterval(id)
-  }, [refresh])
+  // Every 60s while the tab is visible, the market is open and someone is active
+  // (the selection effect above already fetches on open)
+  const { idlePaused, resume } = useSmartPolling(refresh, { runOnMount: false })
 
   if (!data) {
     return (
@@ -203,9 +204,14 @@ export default function GrasimLiveBanner({
           </div>
 
           <div className="ml-auto flex items-center gap-2">
+            {idlePaused && (
+              <button onClick={resume} className="text-xs text-amber-400 hover:text-amber-300">
+                Live updates paused — click to resume
+              </button>
+            )}
             {loading && <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />}
             <span className="text-slate-600 text-xs">
-              {lastRefresh.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              {hydrated && lastRefresh.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
             </span>
             <button
               onClick={refresh}

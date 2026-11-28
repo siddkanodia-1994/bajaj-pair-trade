@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { revalidateBajajPage } from '@/lib/revalidate-pages'
 import { supabase, createServerClient } from '@/lib/supabase'
 
 export const dynamic = 'force-dynamic'
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest) {
     .single()
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  revalidateBajajPage()
   return NextResponse.json({ stake: data })
 }
 
@@ -61,5 +63,6 @@ export async function PATCH(req: NextRequest) {
     .single()
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  revalidateBajajPage()
   return NextResponse.json({ stake: data })
 }

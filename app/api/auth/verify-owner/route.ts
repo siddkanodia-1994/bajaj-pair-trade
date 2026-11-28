@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 
+/** Lets the client detect the HttpOnly owner cookie without probing a write endpoint. */
+export async function GET(req: NextRequest) {
+  return NextResponse.json({ owner: req.cookies.get('bajaj_owner')?.value === '1' })
+}
+
 export async function POST(req: NextRequest) {
   const { password } = (await req.json()) as { password: string }
 

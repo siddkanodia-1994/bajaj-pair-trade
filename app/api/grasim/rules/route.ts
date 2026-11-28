@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { revalidateGrasimPage } from '@/lib/revalidate-pages'
 import { createServerClient } from '@/lib/supabase-grasim'
 import { fetchGrasimRules } from '@/lib/supabase-grasim'
 
@@ -34,6 +35,7 @@ export async function PATCH(req: Request) {
       .upsert(upserts, { onConflict: 'rule_key' })
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (upserts.length > 0) revalidateGrasimPage()
 
     const updated = await fetchGrasimRules()
     return NextResponse.json(updated)

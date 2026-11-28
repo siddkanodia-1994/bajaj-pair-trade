@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { revalidateAllPages } from '@/lib/revalidate-pages'
 import { supabase } from '@/lib/supabase'
 
 export const dynamic = 'force-dynamic'
@@ -39,6 +40,7 @@ export async function GET(req: NextRequest) {
     })
   }
 
+  revalidateAllPages()
   return new NextResponse(html('success'), {
     status: 200,
     headers: { 'Content-Type': 'text/html; charset=utf-8' },

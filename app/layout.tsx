@@ -15,6 +15,8 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Bajaj Pair Trade | Tusk Investments",
   description: "Live Bajaj Finserv / Bajaj Finance implied residual value dashboard",
+  // Private tool — keep it out of search indexes (robots.txt also blocks crawling)
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({
