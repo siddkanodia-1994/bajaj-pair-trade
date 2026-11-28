@@ -161,7 +161,7 @@ export default function IntradaySpreadChart({ pair, lightMode, selectedCompanies
 
   // Auto-refresh every 60s for today's chart, only while the tab is visible, the market
   // is open and someone is active (initial load is the effect above)
-  useSmartPolling(fetchTicks, { enabled: selectedDate === todayIST(), runOnMount: false })
+  const { idlePaused, resume } = useSmartPolling(fetchTicks, { enabled: selectedDate === todayIST(), runOnMount: false })
 
   // For Grasim: recompute spread per tick when basket differs from default
   const activeTicks = useMemo(() => {
@@ -246,7 +246,13 @@ export default function IntradaySpreadChart({ pair, lightMode, selectedCompanies
             Intraday Spread %
           </h2>
           {hydrated && isToday && isMarketOpen() && (
-            <span className="text-xs text-green-400 font-medium">● live</span>
+            idlePaused ? (
+              <button onClick={resume} className="text-xs text-amber-400 hover:text-amber-300 font-medium">
+                ❚❚ paused — click to resume
+              </button>
+            ) : (
+              <span className="text-xs text-green-400 font-medium">● live</span>
+            )
           )}
           {loading && <span className={`text-xs ${lightMode ? 'text-slate-400' : 'text-slate-500'}`}>loading…</span>}
         </div>
@@ -287,7 +293,8 @@ export default function IntradaySpreadChart({ pair, lightMode, selectedCompanies
           <input
             type="date"
             value={selectedDate}
-            max={todayIST()}
+            // Cached HTML would carry the build day; set after hydration so it's always today
+            max={hydrated ? todayIST() : undefined}
             onChange={(e) => setSelectedDate(e.target.value)}
             className={`text-xs rounded px-2 py-1 border outline-none cursor-pointer ${
               lightMode

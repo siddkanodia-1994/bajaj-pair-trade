@@ -8,14 +8,16 @@ import { GRASIM_DEFAULT_SELECTION } from '@/types/grasim'
 import type { GrasimLiveData, GrasimLiveQuote, GrasimSubsidiary } from '@/types/grasim'
 import { supabase } from '@/lib/supabase'
 import GrasimDashboard from '@/components/GrasimDashboard'
+import { assertQueryOk } from '@/lib/query-guard'
 
 // Cached page (ISR), like the Bajaj page: rebuilt when Grasim data changes
-// (revalidateGrasimPage) or after 6 hours at most. Live prices are fetched in the
+// (revalidateGrasimPage), after 4 hours at most, or on the owner's "Refresh data"
+// button. Live prices are fetched in the
 // browser by GrasimLiveBanner.
-export const revalidate = 21600
+export const revalidate = 14400
 
 export default async function GrasimPage() {
-  const [eodRows, stakes, rules, { data: recentEod }, { data: dhanMeta }] = await Promise.all([
+  const [eodRows, stakes, rules, { data: recentEod, error: recentErr }, { data: dhanMeta, error: dhanErr }] = await Promise.all([
     fetchAllGrasimEodPrices(),
     fetchGrasimStakes(),
     fetchGrasimRules(),
@@ -26,6 +28,9 @@ export default async function GrasimPage() {
       .limit(2),
     supabase.from('dhan_tokens').select('renewed_at').eq('id', 1).single(),
   ])
+  // Any failed query aborts this render so ISR keeps serving the last good page
+  assertQueryOk('grasim_eod_prices (latest)', recentErr)
+  assertQueryOk('dhan_tokens', dhanErr, { allowNoRows: true })
 
   // GrasimDashboard derives the spread series from rawPoints for whichever basket is
   // selected, so the precomputed default series is not sent.

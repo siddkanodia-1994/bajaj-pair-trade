@@ -19,9 +19,10 @@ export function createServerClient() {
 // ---------- Trading rules ----------
 
 export async function fetchRules(): Promise<TradingRules> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('trading_rules')
     .select('rule_key, rule_value')
+  if (error) throw error
   if (!data || data.length === 0) return { ...DEFAULT_RULES }
   const rules: TradingRules = { ...DEFAULT_RULES }
   const OP_KEYS = new Set(['exit_lo_op', 'exit_hi_op'])
@@ -52,10 +53,11 @@ export async function fetchLatestShares(): Promise<{ fin: number; finsv: number 
 }
 
 export async function fetchShareHistory(): Promise<ShareHistoryRow[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('share_history')
     .select('*')
     .order('effective_date', { ascending: false })
+  if (error) throw error
   return data ?? []
 }
 

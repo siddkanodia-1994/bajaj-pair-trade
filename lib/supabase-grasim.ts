@@ -65,9 +65,10 @@ export async function fetchLatestGrasimShares(): Promise<Record<string, number>>
 // ---------- Trading rules ----------
 
 export async function fetchGrasimRules(): Promise<TradingRules> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('grasim_trading_rules')
     .select('rule_key, rule_value')
+  if (error) throw error
   if (!data || data.length === 0) return { ...DEFAULT_RULES }
   const rules: TradingRules = { ...DEFAULT_RULES }
   const OP_KEYS = new Set(['exit_lo_op', 'exit_hi_op'])

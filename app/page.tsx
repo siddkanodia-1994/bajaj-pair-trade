@@ -4,15 +4,17 @@ import SpreadDashboard from '@/components/SpreadDashboard'
 import { getApplicableStake } from '@/lib/spread-calculator'
 import { fetchShareHistory } from '@/lib/supabase'
 import type { LiveSpreadData, LiveQuote } from '@/types'
+import { assertQueryOk } from '@/lib/query-guard'
 
 // Cached page (ISR): the full-history spread computation runs once per data change,
 // not on every visit. Routes that write the data shown here call revalidateBajajPage();
-// the 6-hour revalidate is only a safety net. Live prices are fetched in the browser
-// by LiveSpreadBanner, so nothing on this page needs to be per-request.
-export const revalidate = 21600
+// the 4-hour revalidate catches edits made outside the app (Supabase editor, scripts),
+// and the owner's "Refresh data" button rebuilds on demand. Live prices are fetched in
+// the browser by LiveSpreadBanner, so nothing on this page needs to be per-request.
+export const revalidate = 14400
 
 export default async function Page() {
-  const [prices, { data: stakes }, { data: eodRows }, rules, shareHistory, { data: dhanMeta }] = await Promise.all([
+  const [prices, { data: stakes, error: stakesErr }, { data: eodRows, error: eodErr }, rules, shareHistory, { data: dhanMeta, error: dhanErr }] = await Promise.all([
     fetchAllEodPrices(),
     supabase.from('stake_history').select('*').order('quarter_end_date', { ascending: true }),
     supabase.from('eod_prices').select('*').order('date', { ascending: false }).limit(2),
@@ -20,6 +22,10 @@ export default async function Page() {
     fetchShareHistory(),
     supabase.from('dhan_tokens').select('renewed_at, client_id').eq('id', 1).single(),
   ])
+  // Any failed query aborts this render so ISR keeps serving the last good page
+  assertQueryOk('stake_history', stakesErr)
+  assertQueryOk('eod_prices (latest)', eodErr)
+  assertQueryOk('dhan_tokens', dhanErr, { allowNoRows: true })
 
   const spreadSeries = computeSpreadSeries(prices, stakes ?? [], shareHistory)
 

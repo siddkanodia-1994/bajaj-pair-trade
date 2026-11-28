@@ -8,7 +8,7 @@ import { generateSignal } from '@/lib/signal-generator'
 import { subtractMonths, computeFixedWindowStats } from '@/lib/spread-calculator'
 import type { GrasimLiveData, GrasimSubsidiary } from '@/types/grasim'
 import { GRASIM_SUBSIDIARY_LABELS } from '@/types/grasim'
-import { useSmartPolling } from '@/lib/use-smart-polling'
+import { useSmartPolling, isNseMarketOpen } from '@/lib/use-smart-polling'
 
 interface Props {
   selectedCompanies: GrasimSubsidiary[]
@@ -40,6 +40,9 @@ export default function GrasimLiveBanner({
 }: Props) {
   const [data, setData] = useState<GrasimLiveData | null>(initialData)
   const [loading, setLoading] = useState(false)
+  // The cached page carries the last EOD close; a live fetch runs on open. Until it
+  // has come back, show a neutral loading note instead of the "unavailable" warning.
+  const [liveFetchSettled, setLiveFetchSettled] = useState(false)
   const hydrated = useHydrated()
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date())
 
@@ -63,6 +66,7 @@ export default function GrasimLiveBanner({
       }
     } finally {
       setLoading(false)
+      setLiveFetchSettled(true)
     }
   }, [selectedCompanies, onDataLoaded])
 
@@ -125,7 +129,18 @@ export default function GrasimLiveBanner({
 
   return (
     <div className={`rounded-xl border overflow-hidden ${signalBgMap[signal.type]}`}>
-      {isEodFallback && (
+      {isEodFallback && !liveFetchSettled && (
+        <div className="flex items-center gap-2 px-5 py-2 bg-slate-700/30 border-b border-slate-600/40 text-slate-400 text-xs">
+          <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
+          <span>Loading live prices… (showing previous close {data.grasim.last_updated} meanwhile)</span>
+        </div>
+      )}
+      {isEodFallback && liveFetchSettled && !isNseMarketOpen() && (
+        <div className="flex items-center gap-2 px-5 py-2 bg-slate-700/30 border-b border-slate-600/40 text-slate-400 text-xs">
+          <span>Market closed — showing close of {data.grasim.last_updated}.</span>
+        </div>
+      )}
+      {isEodFallback && liveFetchSettled && isNseMarketOpen() && (
         <div className="flex items-center gap-2 px-5 py-2 bg-amber-500/15 border-b border-amber-500/30 text-amber-400 text-xs">
           <span>&#9888;</span>
           <span>Showing previous close ({data.grasim.last_updated}) — live prices unavailable. Refresh to retry.</span>

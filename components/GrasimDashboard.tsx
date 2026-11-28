@@ -21,6 +21,7 @@ import GrasimSharesTab from './GrasimSharesTab'
 import PairSwitcher from './PairSwitcher'
 import AlertButton from './AlertButton'
 import DhanTokenWidget from './DhanTokenWidget'
+import RefreshDataButton from './RefreshDataButton'
 import GrasimDailySpreadTable from './GrasimDailySpreadTable'
 import ForwardReturnsTable from './ForwardReturnsTable'
 import ForwardReturnObservations from './ForwardReturnObservations'
@@ -227,6 +228,9 @@ export default function GrasimDashboard({
             >
               {lightMode ? 'Dark' : 'Light'}
             </button>
+            {isOwner && (
+              <RefreshDataButton className="px-3 py-1.5 rounded-lg border border-slate-600 text-slate-400 text-xs hover:border-slate-400 transition-colors disabled:opacity-50" />
+            )}
           </div>
         </div>
 

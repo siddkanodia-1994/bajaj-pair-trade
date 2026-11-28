@@ -20,6 +20,7 @@ import AlertButton from './AlertButton'
 import TradeSetupTab from './TradeSetupTab'
 import IntradaySpreadChart from './IntradaySpreadChart'
 import DhanTokenWidget from './DhanTokenWidget'
+import RefreshDataButton from './RefreshDataButton'
 
 type Tab = 'dashboard' | 'daily-spread' | 'shares' | 'rules' | 'active-trade' | 'trade-setup'
 
@@ -201,6 +202,9 @@ export default function SpreadDashboard({ spreadSeries, stakes, initialLiveData,
             >
               {lightMode ? '🌙 Dark' : '☀️ Light'}
             </button>
+            {isOwner && (
+              <RefreshDataButton className="text-xs px-3 py-1 rounded-full border border-slate-600 bg-slate-800 text-slate-400 hover:text-slate-200 transition-colors disabled:opacity-50" />
+            )}
             <div className="text-xs text-slate-600">
               {hydrated && new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
             </div>

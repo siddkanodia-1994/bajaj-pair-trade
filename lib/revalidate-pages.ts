@@ -13,7 +13,7 @@ export function revalidateGrasimPage() {
   revalidatePath('/grasim')
 }
 
-/** Both pages: dhan_tokens (renewed_at / client_id shown in the token widget). */
+/** Both pages: dhan_tokens (renewed_at / client_id shown in the token widget) and the owner refresh button. */
 export function revalidateAllPages() {
   revalidatePath('/')
   revalidatePath('/grasim')
